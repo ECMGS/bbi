@@ -1,0 +1,149 @@
+#!/bin/bash
+
+# CREATED BY EUGENIO C. - 2025
+# RELEASED UNDER MIT LICENSE - REFER TO LICENSE.md FOR MORE DETAILS
+
+# SET TO true IF DEBUGGING
+debug=false
+
+if [[ $# -lt 1 ]]; then
+	echo "[ERROR] No filename provided"
+	return 1
+fi
+
+file=$(<"$1")
+
+# Erases all non necessary characters, improves greatly runtimes
+file=$(tr -cd "+-<>[].," <<< "$file")
+
+declare -a stack
+stackPointer=0
+
+declare -a loopStack
+loopPointer=0
+
+skipRegister=0
+
+pc=0
+
+function debugRP() {
+	if [[ $debug == true ]]; then
+		echo "RG[${stackPointer}] = ${stack[stackPointer]:-0}"
+	fi
+}
+
+function incPointer() {
+	((stackPointer++))
+	debugRP
+}
+
+function decPointer() {
+	((stackPointer--))
+	debugRP
+}
+
+function incValue() {
+	((stack[$stackPointer]=${stack[$stackPointer]:-}+1))
+	debugRP
+}
+
+function decValue() {
+	((stack[$stackPointer]=${stack[$stackPointer]:-}-1))
+	debugRP
+}
+
+function printValue() {
+	printf "\\$(printf '%03o' ${stack[$stackPointer]})"
+}
+
+function readValue() {
+	read -n 1 input
+
+	if [[ $debug == true ]]; then
+		echo "entrado $input"
+	fi
+
+	stack[$stackPointer]="$(printf "%d" "'$input")"
+}
+
+function skipToLoopEnd() {
+
+	local depthReg=0
+
+	if [[ $debug == true ]]; then
+		echo "Skipping to end"
+	fi
+
+	for ((i=$pc+1; i<${#file}; i++))
+	do
+		local char=${file:$i:1}
+
+		if [[ $debug == true ]]; then
+			echo "checking char $i = $char, depth = ${depthReg}"
+		fi
+
+		if [[ $char == "]" ]]; then
+			if [[ $depthReg == 0 ]]; then 
+				pc=$i
+				return 0
+			else
+				((depthReg--))
+			fi
+		elif [[ $char == "[" ]]; then
+			((depthReg++))
+		fi
+	done
+
+	echo "EOF: No \"]\" found"
+	return
+}
+
+function loopStart() {
+
+	if [[ $debug == true ]]; then
+		echo "Start of loop reg = ${stack[stackPointer]}"
+	fi
+
+	if [[ ${stack[$stackPointer]:=0} == 0 ]]; then
+		skipToLoopEnd
+		return 0
+	fi
+
+	((loopStack[$loopPointer] = $pc));
+
+	if [[ $debug == true ]]; then
+		echo "LP[$loopPointer] = ${loopStack[$loopPointer]}"
+	fi
+
+	((loopPointer++))
+}
+
+function loopEnd() {
+	((loopPointer--))
+	((pc=loopStack[$loopPointer]-1))
+}
+
+while [[ $pc -le ${#file} ]]
+do
+	if [[ $debug == true ]]; then
+		echo "Executing instruction $pc = ${file:$pc:1}"
+	fi
+
+	case ${file:$pc:1} in
+		"+" ) incValue		;;
+		"-" ) decValue		;;
+		">"	) incPointer	;;
+		"<" ) decPointer	;;
+		"[" ) loopStart		;;
+		"]" ) loopEnd		;;
+		"." ) printValue	;;
+		"," ) readValue		;;
+	esac
+	
+	if [[ $debug == true ]]; then
+		echo "Instruction executed, RP = $stackPointer, LP = $loopPointer"
+		read
+	fi
+
+	((pc++))
+done
