@@ -6,12 +6,43 @@
 # SET TO true IF DEBUGGING
 debug=false
 
-if [[ $# -lt 1 ]]; then
-	echo "[ERROR] No filename provided"
-	return 1
+function helper() {
+	echo "BBI is a Bf Bash Interpreter"
+	echo "Usage bbi [FILENAME] [PARAMETERS]"
+	echo ""
+	echo "-d|--debug	Enables debugging tools, stop execution at each instruction"
+	echo "-h|--help		Shows help"
+}
+
+while [[ $# -gt 0 ]]
+do
+	case "$1" in
+		-h|--help	)
+			helper
+			exit
+			;;
+		-d|--debug	)
+			debug=true
+			shift
+			;;
+		*			)
+			filename="$1"
+			shift
+			;;
+	esac
+done
+
+if [ -z $filename ]; then
+	echo "[ERROR] No filename provided" >&2
+	exit
 fi
 
-file=$(<"$1")
+file=$(<"$filename")
+
+if [[ ${#file} == 0 ]]; then
+	echo "[ERROR] Filename doesn't exist" >&2
+	exit
+fi
 
 # Erases all non necessary characters, improves greatly runtimes
 file=$(tr -cd "+-<>[].," <<< "$file")
